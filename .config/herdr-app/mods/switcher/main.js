@@ -1,14 +1,30 @@
 // Centered picker for spaces or agents, opened from the ctrl-space prefix with
 // props { list: "spaces" | "agents" }. Starts on the current one (else the top);
-// j/k or up/down move, enter picks, escape closes.
+// j/k or up/down move, enter picks, 1-9 pick that row at once, escape closes.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, agents, run, props, closeOverlay, theme } from "herdr";
 
+// Agent sections, most urgent first, as the sidebar's agents list shows them.
+const SECTIONS = [
+  { label: "Needs you", has: (s) => s === "blocked" || s === "error" },
+  { label: "Done", has: (s) => s === "done" },
+  { label: "Working", has: (s) => s === "working" },
+  { label: "Idle", has: () => true },
+];
+
 function items(kind) {
   if (kind === "agents") {
-    return agents().map((a) => ({
+    const all = agents();
+    const groups = [{ label: "Pinned", members: all.filter((a) => a.pinned) }]
+      .concat(SECTIONS.map((sec) => ({ label: sec.label, members: [] })));
+    for (const a of all) {
+      if (a.pinned) continue;
+      groups[1 + SECTIONS.findIndex((sec) => sec.has(a.status))].members.push(a);
+    }
+    return groups.flatMap((g) => g.members.map((a) => ({
+      group: g.label,
       id: a.address,
       title: a.pane_name || a.title || a.program?.name || a.address,
       detail: `${a.space_name} · ${a.tab_name || `tab ${a.tab_index}`}`,
@@ -16,7 +32,7 @@ function items(kind) {
       program: a.program,
       current: a.focused,
       pick: () => run("agent.focus", { terminal: a.address }),
-    }));
+    })));
   }
   return spaces().map((s) => ({
     id: s.id,
@@ -52,7 +68,7 @@ export default class Switcher extends View {
     if (!list.length) return;
     const i = Math.min(list.length - 1, Math.max(0, this.index(list) + by));
     this.selected = list[i].id;
-    this.scroll.scroll_to_item(i);
+    this.scroll.scroll_to_item(this.rowChild?.[i] ?? i);
     cx.notify();
   }
 
@@ -68,6 +84,12 @@ export default class Switcher extends View {
     if (k === "j" || k === "down") this.move(1, cx);
     else if (k === "k" || k === "up") this.move(-1, cx);
     else if (k === "enter") this.pick();
+    else if (/^[1-9]$/.test(k) && !e.modifiers?.control && !e.modifiers?.alt) {
+      const item = items(this.kind())[Number(k) - 1];
+      if (!item) return;
+      this.selected = item.id;
+      this.pick();
+    }
     else if (k === "escape") closeOverlay(props().overlay);
     else return;
     cx.stop_propagation();
@@ -93,6 +115,7 @@ export default class Switcher extends View {
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_click(() => { this.selected = x.id; this.pick(); })
+        .child(div().flex_none().w(14).text_size(12).text_color(i === sel ? t.accent : t.dim).child(i < 9 ? String(i + 1) : ""))
         .when(Boolean(x.program?.icon), (el) =>
           el.child(x.program.tint ? svg(x.program.icon).size(16).text_color(t.muted) : image(x.program.icon).size(16)))
         .child(
@@ -106,6 +129,19 @@ export default class Switcher extends View {
         .when(x.status === "working", (el) =>
           el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(x.status === "blocked" || x.status === "done", (el) => el.child(div().size(7).flex_none().rounded(4).bg(t[x.status])));
+
+    // Rows, with a header before each agent section; rowChild maps a row to its child index.
+    const children = [];
+    this.rowChild = [];
+    list.forEach((x, i) => {
+      if (x.group && x.group !== list[i - 1]?.group) {
+        children.push(div().id(`group-${x.group}`).flex_none().pt(children.length ? 6 : 0).px(4)
+          .text_size(11).font_semibold().text_color(t.dim)
+          .child(`${x.group}  ${list.filter((y) => y.group === x.group).length}`));
+      }
+      this.rowChild.push(children.length);
+      children.push(row(x, i));
+    });
 
     return v_flex()
       .id("switcher")
@@ -121,11 +157,11 @@ export default class Switcher extends View {
         h_flex()
           .items_center()
           .child(div().flex_1().text_size(14).font_semibold().text_color(t.foreground).child(kind === "agents" ? "Agents" : "Spaces"))
-          .child(div().text_size(11).text_color(t.dim).child("j/k  enter  esc")),
+          .child(div().text_size(11).text_color(t.dim).child("1-9  j/k  enter  esc")),
       )
       .child(
         list.length
-          ? v_flex().id("switcher-list").flex_1().min_h(0).gap(4).overflow_y_scrollbar().track_scroll(this.scroll).children(list.map(row))
+          ? v_flex().id("switcher-list").flex_1().min_h(0).gap(4).overflow_y_scrollbar().track_scroll(this.scroll).children(children)
           : div().flex_1().text_size(13).text_color(t.dim).child(kind === "agents" ? "No agents running" : "No spaces"),
       );
   }
