@@ -42,7 +42,16 @@ function items(kind) {
     program: null,
     current: s.active,
     pick: () => run("space.select", { id: s.id }),
-  }));
+  })).concat([{
+    id: "new-space",
+    title: "+ New space",
+    detail: "Starts in this terminal's folder",
+    status: null,
+    program: null,
+    current: false,
+    action: true,
+    pick: () => run("space.new", {}),
+  }]);
 }
 
 export default class Switcher extends View {
@@ -86,7 +95,7 @@ export default class Switcher extends View {
     else if (k === "enter") this.pick();
     else if (/^[1-9]$/.test(k) && !e.modifiers?.control && !e.modifiers?.alt) {
       const item = items(this.kind())[Number(k) - 1];
-      if (!item) return;
+      if (!item || item.action) return;
       this.selected = item.id;
       this.pick();
     }
@@ -115,14 +124,14 @@ export default class Switcher extends View {
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_click(() => { this.selected = x.id; this.pick(); })
-        .child(div().flex_none().w(14).text_size(12).text_color(i === sel ? t.accent : t.dim).child(i < 9 ? String(i + 1) : ""))
+        .child(div().flex_none().w(14).text_size(12).text_color(i === sel ? t.accent : t.dim).child(i < 9 && !x.action ? String(i + 1) : ""))
         .when(Boolean(x.program?.icon), (el) =>
           el.child(x.program.tint ? svg(x.program.icon).size(16).text_color(t.muted) : image(x.program.icon).size(16)))
         .child(
           v_flex()
             .flex_1()
             .min_w(0)
-            .child(div().truncate().text_size(13).text_color(i === sel ? t.foreground : t.muted).child(x.title))
+            .child(div().truncate().text_size(13).text_color(x.action ? t.accent : i === sel ? t.foreground : t.muted).child(x.title))
             .child(div().truncate().text_size(11).text_color(t.dim).child(x.detail)),
         )
         .when(x.current, (el) => el.child(div().text_size(11).text_color(t.dim).child("current")))
@@ -162,7 +171,7 @@ export default class Switcher extends View {
       .child(
         list.length
           ? v_flex().id("switcher-list").flex_1().min_h(0).gap(4).overflow_y_scrollbar().track_scroll(this.scroll).children(children)
-          : div().flex_1().text_size(13).text_color(t.dim).child(kind === "agents" ? "No agents running" : "No spaces"),
+          : div().flex_1().text_size(13).text_color(t.dim).child("No agents running"),
       );
   }
 }
