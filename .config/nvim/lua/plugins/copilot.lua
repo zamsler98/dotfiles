@@ -1,5 +1,6 @@
 return {
     "github/copilot.vim",
+    enabled = false, -- replaced by Herdr
     config = function()
         -- Recommended settings
         vim.g.copilot_no_tab_map = true     -- Don't use Tab automatically

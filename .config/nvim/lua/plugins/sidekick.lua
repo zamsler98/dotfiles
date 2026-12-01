@@ -276,6 +276,7 @@ end
 
 return {
     "zamsler98/sidekick.nvim",
+    enabled = false, -- replaced by Herdr
     dependencies = { "github/copilot.vim" },
     branch = "feat/cli-toggle-layout",
     opts = {
