@@ -41,9 +41,10 @@ $Mappings = @(
     @{ Source = ".config\herdr-app\keys.json";           Target = "$HerdrApp\keys.json" }
     @{ Source = ".config\herdr-app\settings.json";       Target = "$HerdrApp\settings.json" }
     @{ Source = ".config\herdr-app\AGENTS.local.md";     Target = "$HerdrApp\AGENTS.local.md" }
-    @{ Source = ".config\herdr-app\layouts\main-copy.json"; Target = "$HerdrApp\layouts\main-copy.json" }
+    @{ Source = ".config\herdr-app\layouts\personal.json"; Target = "$HerdrApp\layouts\personal.json" }
     @{ Source = ".config\herdr-app\mods\my-tabs";        Target = "$HerdrApp\mods\my-tabs" }
     @{ Source = ".config\herdr-app\mods\prefix";         Target = "$HerdrApp\mods\prefix" }
+    @{ Source = ".config\herdr-app\mods\switcher";       Target = "$HerdrApp\mods\switcher" }
     @{ Source = ".config\herdr-app\mods\nvim-full";      Target = "$HerdrApp\mods\nvim-full" }
     @{ Source = ".config\herdr-app\mods\nvim-split";     Target = "$HerdrApp\mods\nvim-split" }
 
@@ -135,5 +136,25 @@ foreach ($mapping in $Mappings) {
     New-SymlinkMapping -Source $source -Target $target
     Write-Host ""
 }
+
+# Links this script made whose source was later renamed or removed in the
+# repo: they sit beside the current targets and point at nothing.
+$repoPrefix = $RepoRoot.TrimEnd('\') + '\'
+$dirs = $Mappings | ForEach-Object { Split-Path -Parent $_.Target } | Sort-Object -Unique
+foreach ($dir in $dirs) {
+    if (-not (Test-Path -LiteralPath $dir)) { continue }
+    foreach ($item in Get-ChildItem -LiteralPath $dir -Force) {
+        if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        # Not every reparse point is a link (herdr-app.sock is a socket): no target.
+        $linkTarget = @($item.Target) | Select-Object -First 1
+        if (-not $linkTarget) { continue }
+        if (-not $linkTarget.StartsWith($repoPrefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if (Test-Path -LiteralPath $linkTarget) { continue }
+        # Delete only the link itself, never anything it once pointed to.
+        if ($item.PSIsContainer) { [IO.Directory]::Delete($item.FullName) } else { [IO.File]::Delete($item.FullName) }
+        Write-Host "  [REMOVED] stale link $($item.FullName) -> $linkTarget" -ForegroundColor Magenta
+    }
+}
+Write-Host ""
 
 Write-Host "Done!" -ForegroundColor Green
