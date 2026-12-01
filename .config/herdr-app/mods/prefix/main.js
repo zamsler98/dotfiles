@@ -1,6 +1,6 @@
 // tmux-style prefix. ctrl-space opens this as a tiny popup; the next key
 // picks the action, then it closes. 1-9: go to tab N. c: new tab. d: close tab.
-// a: agents picker. s: spaces picker.
+// a: agents picker. s: spaces picker. $: rename space. ,: rename tab.
 // Escape or any other key: just close.
 
 import { View, div } from "gpui-kit";
@@ -23,7 +23,11 @@ export default class Prefix extends View {
     if (["control", "ctrl", "shift", "alt", "meta", "platform", "cmd", "super", "function"].includes(k)) return;
     closeOverlay(props().overlay);
     if (m.control || m.alt || m.platform) return;
-    if (/^[1-9]$/.test(k)) run("tab.select", { index: Number(k) });
+    // "$" may come as key "4" with shift, or as "$" itself.
+    const ch = e.key_char ?? (m.shift && k === "4" ? "$" : k);
+    if (ch === "$") run("space.rename", {});
+    else if (ch === ",") run("tab.rename", {});
+    else if (/^[1-9]$/.test(k) && !m.shift) run("tab.select", { index: Number(k) });
     else if (k === "c" && !m.shift) run("tab.new", {});
     else if (k === "d" && !m.shift) run("tab.close", {});
     else if (k === "a" && !m.shift) openSwitcher("agents");
