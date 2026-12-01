@@ -68,6 +68,7 @@
       },
       "min": 44,
       "max": 480,
+      "hidden": true,
       "background": "chrome",
       "resizable": false
     },
@@ -193,11 +194,6 @@
     "width": 1,
     "color": "border"
   },
-  "titlebar": "none",
-  "traffic_lights": [
-    12,
-    16
-  ],
   "floating": [
     {
       "id": "herdr-nvim-sync",
@@ -210,5 +206,10 @@
       "edge": "bottom",
       "align": "end"
     }
+  ],
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    16
   ]
 }
