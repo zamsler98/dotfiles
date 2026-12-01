@@ -145,6 +145,13 @@ export default class Tabs extends View {
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
+      .when(Boolean(space), el => el
+        .child(div().id("space-name").flex_none().max_w(200).truncate().px(6).h(26).flex().items_center().rounded(6)
+          .text_size(12.8).font_semibold().text_color(t.foreground).hover(s => s.bg(t.hover))
+          .on_mouse_down("left", stop)
+          .on_click(() => openOverlay({ mod: "switcher", kind: "dialog", width: 460, height: 420, props: { list: "spaces" } }))
+          .child(space.name))
+        .child(div().flex_none().w(1).h(16).mx(4).bg(t.border)))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
