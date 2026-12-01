@@ -5,20 +5,49 @@
 .DESCRIPTION
     Run this script from the repo, or from anywhere — it auto-detects the repo root.
     Requires either Administrator privileges or Developer Mode enabled.
+    Existing targets are left alone unless -Force is given.
+.PARAMETER Force
+    Move an existing file or folder at a target to <target>.bak-<timestamp>,
+    then create the link in its place.
 .EXAMPLE
     .\install-windows.ps1
+.EXAMPLE
+    .\install-windows.ps1 -Force
 #>
+
+param(
+    [switch]$Force
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 # --- Configuration: Add new mappings here ---
 # Each entry: @{ Source = path relative to repo root; Target = absolute Windows path }
+#
+# Apps that write their own files (state, plugins, generated mods) next to
+# their config get per-file links, so that output stays out of the repo.
+$HerdrApp = "$env:USERPROFILE\.config\herdr-app"
+$YaziConfig = "$env:APPDATA\yazi\config"
+
 $Mappings = @(
-    @{
-        Source = ".config\nvim"
-        Target = "$env:LOCALAPPDATA\nvim"
-    }
+    @{ Source = ".config\nvim";                          Target = "$env:LOCALAPPDATA\nvim" }
+
+    @{ Source = ".config\lazygit\config.yml";            Target = "$env:LOCALAPPDATA\lazygit\config.yml" }
+
+    @{ Source = ".config\yazi\package.toml";             Target = "$YaziConfig\package.toml" }
+    @{ Source = ".config\yazi\theme.toml";               Target = "$YaziConfig\theme.toml" }
+
+    @{ Source = ".config\herdr-app\keys.json";           Target = "$HerdrApp\keys.json" }
+    @{ Source = ".config\herdr-app\settings.json";       Target = "$HerdrApp\settings.json" }
+    @{ Source = ".config\herdr-app\AGENTS.local.md";     Target = "$HerdrApp\AGENTS.local.md" }
+    @{ Source = ".config\herdr-app\layouts\main-copy.json"; Target = "$HerdrApp\layouts\main-copy.json" }
+    @{ Source = ".config\herdr-app\mods\my-tabs";        Target = "$HerdrApp\mods\my-tabs" }
+    @{ Source = ".config\herdr-app\mods\prefix";         Target = "$HerdrApp\mods\prefix" }
+    @{ Source = ".config\herdr-app\mods\nvim-full";      Target = "$HerdrApp\mods\nvim-full" }
+    @{ Source = ".config\herdr-app\mods\nvim-split";     Target = "$HerdrApp\mods\nvim-split" }
+
+    @{ Source = ".config\herdr-nvim\config.toml";        Target = "$env:USERPROFILE\.config\herdr-nvim\config.toml" }
 )
 
 # --- Helper Functions ---
@@ -64,9 +93,14 @@ function New-SymlinkMapping {
                 return
             }
         }
-        Write-Warning "Target already exists, skipping: $Target"
-        Write-Warning "  Remove it manually if you want to re-create the symlink."
-        return
+        if (-not $Force) {
+            Write-Warning "Target already exists, skipping: $Target"
+            Write-Warning "  Re-run with -Force to back it up and link over it."
+            return
+        }
+        $backup = "$Target.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        Move-Item -LiteralPath $Target -Destination $backup
+        Write-Host "  [BACKUP] $Target -> $backup" -ForegroundColor Magenta
     }
 
     # Ensure parent directory exists
@@ -75,13 +109,7 @@ function New-SymlinkMapping {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
 
-    # Determine if source is a directory or file
-    $isDir = (Get-Item $Source).PSIsContainer
-    if ($isDir) {
-        New-Item -ItemType SymbolicLink -Path $Target -Target $Source | Out-Null
-    } else {
-        New-Item -ItemType SymbolicLink -Path $Target -Target $Source | Out-Null
-    }
+    New-Item -ItemType SymbolicLink -Path $Target -Target $Source | Out-Null
 
     Write-Host "  [LINKED] $Target -> $Source" -ForegroundColor Cyan
 }
